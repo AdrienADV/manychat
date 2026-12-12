@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "manychat-lite-cloudflare",
+	"name": "manychat",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-06-30",
 	"compatibility_flags": [
@@ -23,8 +23,8 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "manychat-lite-cloudflare",
-			"database_id": "REPLACE_WITH_D1_DATABASE_ID",
+			"database_name": "manychat",
+			"database_id": "45c0a816-44ed-4be5-b545-6e4bda9fc79f",
 			"migrations_dir": "./migrations"
 		}
 	]

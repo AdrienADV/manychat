@@ -1,8 +1,8 @@
 -- Demo data for a fictional creator, used for screenshots and local UI work.
 --
 -- LOCAL DEVELOPMENT DATABASE ONLY. Apply it after the local migrations:
---   npx wrangler d1 migrations apply manychat-lite-cloudflare --local
---   npx wrangler d1 execute manychat-lite-cloudflare --local --file scripts/demo-data.sql
+--   npx wrangler d1 migrations apply manychat --local
+--   npx wrangler d1 execute manychat --local --file scripts/demo-data.sql
 --
 -- Never run this file with --remote. It replaces the DM tools settings and adds
 -- fake comments and DMs. Every username, link and ID below is made up.

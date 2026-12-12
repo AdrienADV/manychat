@@ -160,7 +160,7 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "manychat-lite-cloudflare", admin: "/admin" });
+      return json({ ok: true, service: "manychat", admin: "/admin" });
     }
 
     if (request.method === "GET" && url.pathname === "/admin") {
