@@ -92,7 +92,7 @@ npm install
 
 ```bash
 npx wrangler login
-npx wrangler d1 create manychat-lite-cloudflare
+npx wrangler d1 create manychat
 ```
 
 Copy the returned `database_id` into `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
@@ -100,7 +100,7 @@ Copy the returned `database_id` into `wrangler.jsonc`, replacing `REPLACE_WITH_D
 Then apply migrations:
 
 ```bash
-npx wrangler d1 migrations apply manychat-lite-cloudflare --remote
+npx wrangler d1 migrations apply manychat --remote
 ```
 
 ### 3. Set Secrets
@@ -135,9 +135,9 @@ npm run deploy
 Your endpoints will be:
 
 ```text
-https://manychat-lite-cloudflare.<your-subdomain>.workers.dev/
-https://manychat-lite-cloudflare.<your-subdomain>.workers.dev/admin
-https://manychat-lite-cloudflare.<your-subdomain>.workers.dev/webhook
+https://manychat.<your-subdomain>.workers.dev/
+https://manychat.<your-subdomain>.workers.dev/admin
+https://manychat.<your-subdomain>.workers.dev/webhook
 ```
 
 ### 5. Configure Meta
@@ -151,6 +151,10 @@ https://graph.instagram.com/v25.0/{IG_USER_ID}/messages
 ```
 
 Do not choose the Facebook Page token / `graph.facebook.com/{PAGE_ID}/messages` path unless you plan to adapt the code.
+
+**Newer Meta dashboards only offer "API setup with Unified login".** It gives a system user token that starts with `EAA` and never expires, used with `graph.facebook.com` instead of `graph.instagram.com`. This project supports it: set `GRAPH_API_BASE` to `https://graph.facebook.com/v27.0` in `wrangler.jsonc`. The connection check then reads `/{IG_USER_ID}` instead of `/me`, and token renewal is skipped. Use the Meta app secret (App settings -> Basic) as `INSTAGRAM_APP_SECRET`, and the Instagram account ID shown next to the account as `IG_USER_ID`. A privacy policy page for publishing the Meta app is served at `/privacy`.
+
+Set secrets with `wrangler secret put`, not in the Cloudflare dashboard: saving a secret there can create a version without the D1 binding and vars from `wrangler.jsonc`.
 
 #### 5.1. Prepare the Instagram account
 
@@ -275,7 +279,7 @@ Use cases -> Manage messaging and content on Instagram -> Customize
 4. Callback URL:
 
 ```text
-https://manychat-lite-cloudflare.<your-subdomain>.workers.dev/webhook
+https://manychat.<your-subdomain>.workers.dev/webhook
 ```
 
 5. Verify token: paste the same value you set as `WEBHOOK_VERIFY_TOKEN`.
@@ -458,7 +462,7 @@ Run the Worker locally with a local D1 database:
 
 ```bash
 cp .dev.vars.example .dev.vars
-npx wrangler d1 migrations apply manychat-lite-cloudflare --local
+npx wrangler d1 migrations apply manychat --local
 npm run dev
 ```
 
@@ -469,7 +473,7 @@ Open `http://localhost:8787/admin` and log in with the `ADMIN_TOKEN` value from 
 To fill the dashboard with a fictional creator's automations, comments and DMs, load `scripts/demo-data.sql` into the **local** database:
 
 ```bash
-npx wrangler d1 execute manychat-lite-cloudflare --local --file scripts/demo-data.sql
+npx wrangler d1 execute manychat --local --file scripts/demo-data.sql
 ```
 
 Never run it with `--remote`: it replaces the DM tools settings and adds fake activity. Running it again replaces the previous demo rows. The demo includes DMs sent from comments, DMs and story replies, a failed send, an automation that listens on DMs and story replies, and comments that mention a keyword in passing and so don't match. It also has a connection record that matches the placeholder values in `.dev.vars.example`, so copy that file unchanged to see the Instagram connection panel filled in.
@@ -504,7 +508,7 @@ npm run check         # TypeScript and wrangler deploy --dry-run
 Apply pending migrations before deploying a new version:
 
 ```bash
-npx wrangler d1 migrations apply manychat-lite-cloudflare --remote
+npx wrangler d1 migrations apply manychat --remote
 npm run check
 npm run deploy
 ```
@@ -605,15 +609,15 @@ npm run types
 ```
 
 ```bash
-npx wrangler d1 execute manychat-lite-cloudflare --remote --command "SELECT comment_id, username, status, received_at, sent_at FROM comment_events ORDER BY received_at DESC LIMIT 20"
+npx wrangler d1 execute manychat --remote --command "SELECT comment_id, username, status, received_at, sent_at FROM comment_events ORDER BY received_at DESC LIMIT 20"
 ```
 
 ```bash
-npx wrangler d1 execute manychat-lite-cloudflare --remote --command "SELECT message_id, source, status, matched_choice, received_at FROM message_events ORDER BY received_at DESC LIMIT 20"
+npx wrangler d1 execute manychat --remote --command "SELECT message_id, source, status, matched_choice, received_at FROM message_events ORDER BY received_at DESC LIMIT 20"
 ```
 
 ```bash
-npx wrangler d1 execute manychat-lite-cloudflare --remote --command "SELECT label, channels, keywords, active FROM rules ORDER BY id"
+npx wrangler d1 execute manychat --remote --command "SELECT label, channels, keywords, active FROM rules ORDER BY id"
 ```
 
 ## Important Limits

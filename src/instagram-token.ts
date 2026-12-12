@@ -1,4 +1,6 @@
-// Instagram tokens from "API setup with Instagram login" last about 60 days.
+// Instagram tokens from "API setup with Instagram login" (graph.instagram.com)
+// last about 60 days. System user tokens from "API setup with Unified login"
+// (graph.facebook.com) never expire, so they are checked daily but not renewed.
 // This module checks the connection, renews the token before it expires and
 // keeps the renewed token AES-GCM encrypted in D1. The INSTAGRAM_ACCESS_TOKEN
 // secret stays the bootstrap credential and the source of the encryption key;
@@ -19,6 +21,8 @@ export type InstagramTokenStatus = {
   expiresAt: string | null;
   needsReconnect: boolean;
   error: string | null;
+  /** Present and false when the token never expires (Unified login, graph.facebook.com). */
+  renews?: false;
 };
 
 type TokenRow = {
@@ -109,27 +113,50 @@ async function readRow(env: InstagramTokenEnv, seedFingerprint: string): Promise
     .bind(seedFingerprint).first<TokenRow>();
 }
 
-function safeStatus(row: TokenRow | null, now: number): InstagramTokenStatus {
+const GRAPH_HOSTS = new Set(["graph.instagram.com", "graph.facebook.com"]);
+
+/** The official Graph API address, or null for anything else. */
+export function officialGraphBase(value: string | undefined): URL | null {
+  try {
+    const url = new URL(value ?? "");
+    if (url.protocol !== "https:" || !GRAPH_HOSTS.has(url.hostname) || url.port ||
+        url.username || url.password || url.search || url.hash || !/^\/v\d+\.\d+\/?$/.test(url.pathname)) {
+      return null;
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** Unified login tokens are used with graph.facebook.com and never expire. */
+export function usesFacebookGraph(env: { GRAPH_API_BASE?: string }): boolean {
+  return officialGraphBase(env.GRAPH_API_BASE)?.hostname === "graph.facebook.com";
+}
+
+function safeStatus(row: TokenRow | null, now: number, renews = true): InstagramTokenStatus {
   const expired = row?.expires_at != null && row.expires_at <= now;
   const needsReconnect = Boolean(row?.needs_reconnect || expired);
   const overdue = row?.last_checked_at != null && now - row.last_checked_at > 3 * DAY;
   const error = expired ? "The Instagram token expired. Reconnect the account." :
     row?.safe_error ?? (overdue ? "The connection check is overdue." : null);
-  return {
+  const status: InstagramTokenStatus = {
     state: needsReconnect ? "reconnect" : error ? "error" : row?.last_checked_at != null ? "healthy" : "pending",
     username: row?.username ?? null,
     lastCheckedAt: row?.last_checked_at != null ? new Date(row.last_checked_at).toISOString() : null,
     lastRefreshedAt: row?.last_refreshed_at != null ? new Date(row.last_refreshed_at).toISOString() : null,
-    nextRefreshAt: row && !needsReconnect ? new Date(row.next_refresh_at).toISOString() : null,
+    nextRefreshAt: row && !needsReconnect && renews ? new Date(row.next_refresh_at).toISOString() : null,
     expiresAt: row?.expires_at != null ? new Date(row.expires_at).toISOString() : null,
     needsReconnect,
     error
   };
+  if (!renews) status.renews = false;
+  return status;
 }
 
 /** Read-only, serializable connection details. No tokens or fingerprints leave this module. */
 export async function getInstagramTokenStatus(env: InstagramTokenEnv, now = Date.now()): Promise<InstagramTokenStatus> {
-  return safeStatus(await readRow(env, await fingerprint(env)), now);
+  return safeStatus(await readRow(env, await fingerprint(env)), now, !usesFacebookGraph(env));
 }
 
 /** Every outbound request resolves the current token; a refreshed token is never cached globally. */
@@ -143,16 +170,9 @@ export async function getInstagramAccessToken(env: InstagramTokenEnv, now = Date
 }
 
 function graphBase(env: InstagramTokenEnv): URL {
-  try {
-    const url = new URL(env.GRAPH_API_BASE);
-    if (url.protocol !== "https:" || url.hostname !== "graph.instagram.com" || url.port ||
-        url.username || url.password || url.search || url.hash || !/^\/v\d+\.\d+\/?$/.test(url.pathname)) {
-      throw new Error("Unexpected Graph API URL");
-    }
-    return url;
-  } catch {
-    throw new TokenError("Token renewal requires the official Instagram Graph API address.");
-  }
+  const url = officialGraphBase(env.GRAPH_API_BASE);
+  if (!url) throw new TokenError("Token renewal requires the official Instagram Graph API address.");
+  return url;
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
@@ -243,17 +263,20 @@ export async function maintainInstagramAccessToken(env: InstagramTokenEnv, now =
     }
     const base = graphBase(env);
     const token = await decryptToken(env, row);
-    const identityUrl = new URL(`${base.href.replace(/\/$/, "")}/me`);
-    identityUrl.searchParams.set("fields", "user_id,username");
+    const facebook = base.hostname === "graph.facebook.com";
+    // Unified login tokens belong to a system user, so /me is not the Instagram
+    // account: read the account itself and confirm the token can see it.
+    const identityUrl = new URL(`${base.href.replace(/\/$/, "")}/${facebook ? encodeURIComponent(env.IG_USER_ID) : "me"}`);
+    identityUrl.searchParams.set("fields", facebook ? "id,username" : "user_id,username");
     const identity = await graphRequest(identityUrl, token);
-    if (String(identity.user_id ?? "") !== env.IG_USER_ID) {
+    if (String((facebook ? identity.id : identity.user_id) ?? "") !== env.IG_USER_ID) {
       throw new TokenError("This token belongs to a different Instagram account. Reconnect the correct account.", true);
     }
     const username = typeof identity.username === "string" && /^[A-Za-z0-9._]{1,30}$/.test(identity.username)
       ? identity.username : null;
     const tokenObservedAt = row.last_refreshed_at ?? row.first_observed_at;
     // Even a manually triggered check cannot renew a token during its first day.
-    if (now >= row.next_refresh_at && now >= tokenObservedAt + DAY) {
+    if (!facebook && now >= row.next_refresh_at && now >= tokenObservedAt + DAY) {
       const refreshUrl = new URL("https://graph.instagram.com/refresh_access_token");
       refreshUrl.searchParams.set("grant_type", "ig_refresh_token");
       refreshUrl.searchParams.set("access_token", token);
