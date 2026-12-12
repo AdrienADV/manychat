@@ -15,10 +15,10 @@
 		"head_sampling_rate": 1
 	},
 	"vars": {
-		"GRAPH_API_BASE": "https://graph.instagram.com/v25.0",
-		"KEYWORD": "guide",
+		"GRAPH_API_BASE": "https://graph.facebook.com/v27.0",
+		"KEYWORD": "testguide",
 		"PRIVATE_REPLY_TEXT": "Thanks for commenting. Here is the link: https://example.com",
-		"DRY_RUN": "true"
+		"DRY_RUN": "false"
 	},
 	"d1_databases": [
 		{

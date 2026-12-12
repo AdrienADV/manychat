@@ -257,3 +257,29 @@ test("Graph redirects are rejected without forwarding credentials or exposing th
   assert.equal(JSON.stringify(status).includes(destination), false);
   assert.equal(JSON.stringify(saved(h)).includes(destination), false);
 });
+
+test("Unified login tokens on graph.facebook.com are checked against the account and never renewed", async (t) => {
+  const h = await createHarness({}, { GRAPH_API_BASE: "https://graph.facebook.com/v27.0" });
+  t.after(() => h.dispose());
+  h.setResponder(() => Response.json({ id: h.env.IG_USER_ID, username: "test_owner" }));
+  const status = await token.maintainInstagramAccessToken(h.env, NOW);
+  assert.equal(status.state, "healthy");
+  assert.equal(status.username, "test_owner");
+  assert.equal(status.renews, false);
+  assert.equal(status.nextRefreshAt, null);
+  assert.equal(h.calls[0].url.origin, "https://graph.facebook.com");
+  assert.equal(h.calls[0].url.pathname, `/v27.0/${h.env.IG_USER_ID}`);
+  assert.equal(h.calls[0].url.searchParams.get("fields"), "id,username");
+  await h.db.prepare("UPDATE instagram_tokens SET next_refresh_at = ?").bind(NOW).run();
+  await token.maintainInstagramAccessToken(h.env, NOW + 40 * DAY);
+  assert.equal(refreshCalls(h).length, 0, "System user tokens must never call refresh_access_token");
+  assert.equal(h.calls.length, 2);
+});
+
+test("a graph.facebook.com token that cannot see the configured account needs reconnecting", async (t) => {
+  const h = await createHarness({}, { GRAPH_API_BASE: "https://graph.facebook.com/v27.0" });
+  t.after(() => h.dispose());
+  h.setResponder(() => Response.json({ id: "999", username: "someone_else" }));
+  const status = await token.maintainInstagramAccessToken(h.env, NOW);
+  assert.equal(status.state, "reconnect");
+});

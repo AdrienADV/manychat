@@ -1,4 +1,4 @@
-import { getInstagramAccessToken } from "./instagram-token";
+import { getInstagramAccessToken, officialGraphBase, usesFacebookGraph } from "./instagram-token";
 
 // DM tools: conversation starters, story replies, links to specific replies and
 // follower checks. Whether keyword automations answer DMs and story replies is
@@ -294,11 +294,9 @@ export async function saveDmFeatureSettings(db: D1Database, settings: DmFeatureS
 class FeatureError extends Error {}
 
 function apiUrl(env: FeatureEnv, path: string): URL {
-  try {
-    const base = new URL(env.GRAPH_API_BASE);
-    if (base.protocol !== "https:" || base.hostname !== "graph.instagram.com" || base.username || base.password || base.port || base.search || base.hash || !/^\/v\d+\.\d+\/?$/.test(base.pathname)) throw new Error();
-    return new URL(`${base.href.replace(/\/$/, "")}/${path}`);
-  } catch { throw new FeatureError("Use the official Instagram Graph API address."); }
+  const base = officialGraphBase(env.GRAPH_API_BASE);
+  if (!base) throw new FeatureError("Use the official Instagram Graph API address.");
+  return new URL(`${base.href.replace(/\/$/, "")}/${path}`);
 }
 
 async function readApiJson(response: Response): Promise<Record<string, unknown>> {
@@ -440,7 +438,8 @@ function parseRemoteStarters(data: Record<string, unknown>): InstagramIceBreaker
 
 export async function getInstagramIceBreakers(env: FeatureEnv): Promise<InstagramIceBreakersResult> {
   try {
-    const url = apiUrl(env, "me/messenger_profile");
+    // With a Unified login (system user) token, "me" is not the Instagram account.
+    const url = apiUrl(env, usesFacebookGraph(env) ? `${encodeURIComponent(env.IG_USER_ID)}/messenger_profile` : "me/messenger_profile");
     url.searchParams.set("fields", "ice_breakers");
     const data = await graphRequest(env, url);
     return { starters: parseRemoteStarters(data), error: null };

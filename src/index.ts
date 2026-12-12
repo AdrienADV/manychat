@@ -163,6 +163,11 @@ export default {
       return json({ ok: true, service: "manychat", admin: "/admin" });
     }
 
+    // Meta asks for a privacy policy URL before an app can be published.
+    if (request.method === "GET" && url.pathname === "/privacy") {
+      return html(renderPrivacyPage());
+    }
+
     if (request.method === "GET" && url.pathname === "/admin") {
       return handleAdminGet(request, env, url);
     }
@@ -1878,4 +1883,18 @@ function html(markup: string, status = 200): Response {
       "cache-control": "no-store"
     }
   });
+}
+
+function renderPrivacyPage(): string {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy policy</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:40px auto;padding:0 20px;color:#222}h1{font-size:28px}h2{font-size:18px;margin-top:28px}</style></head><body>
+<h1>Privacy policy</h1>
+<p>This service sends automatic Instagram direct messages on behalf of the Instagram account that operates it, when someone comments a keyword on its posts or messages it.</p>
+<h2>What is collected</h2>
+<p>When you comment on the account's posts or message it, Instagram sends this service your Instagram user ID, username, the text of your comment or message, and its date. Follower status may be checked after you message the account.</p>
+<h2>How it is used</h2>
+<p>This data is used only to decide whether to reply, to send the reply, to avoid replying twice, and to show the account owner a history of replies. It is not sold, shared with third parties or used for advertising.</p>
+<h2>Storage and deletion</h2>
+<p>Data is stored in a private database on Cloudflare. To have your data deleted, send a direct message to the Instagram account asking for deletion; it will be removed within 30 days.</p>
+</body></html>`;
 }

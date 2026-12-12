@@ -152,6 +152,10 @@ https://graph.instagram.com/v25.0/{IG_USER_ID}/messages
 
 Do not choose the Facebook Page token / `graph.facebook.com/{PAGE_ID}/messages` path unless you plan to adapt the code.
 
+**Newer Meta dashboards only offer "API setup with Unified login".** It gives a system user token that starts with `EAA` and never expires, used with `graph.facebook.com` instead of `graph.instagram.com`. This project supports it: set `GRAPH_API_BASE` to `https://graph.facebook.com/v27.0` in `wrangler.jsonc`. The connection check then reads `/{IG_USER_ID}` instead of `/me`, and token renewal is skipped. Use the Meta app secret (App settings -> Basic) as `INSTAGRAM_APP_SECRET`, and the Instagram account ID shown next to the account as `IG_USER_ID`. A privacy policy page for publishing the Meta app is served at `/privacy`.
+
+Set secrets with `wrangler secret put`, not in the Cloudflare dashboard: saving a secret there can create a version without the D1 binding and vars from `wrangler.jsonc`.
+
 #### 5.1. Prepare the Instagram account
 
 1. Open the Instagram account you want to test with.
