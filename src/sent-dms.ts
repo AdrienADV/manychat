@@ -76,22 +76,42 @@ function esc(value: string): string {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** Marks every place the keyword appears, and reports a match that only hit part of a word. */
+/** Lowercases and strips accents, keeping where each folded character came from in the original. */
+function foldWithOffsets(text: string): { folded: string; starts: number[] } {
+  let folded = "";
+  const starts: number[] = [];
+  let index = 0;
+  for (const char of text) {
+    const piece = char.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
+    for (let i = 0; i < piece.length; i++) starts.push(index);
+    folded += piece;
+    index += char.length;
+  }
+  starts.push(text.length);
+  return { folded, starts };
+}
+
+/**
+ * Marks every place the keyword appears, ignoring case and accents like the
+ * matching rule does, and reports a match that only hit part of a word.
+ */
 function highlightKeyword(text: string, keyword: string | null): { html: string; partialWord: string | null } {
-  if (!keyword?.trim()) return { html: esc(text), partialWord: null };
-  const pattern = new RegExp(keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  const needle = keyword?.trim() ? foldWithOffsets(keyword.trim()).folded : "";
+  if (!needle) return { html: esc(text), partialWord: null };
+  const { folded, starts } = foldWithOffsets(text);
   let html = "";
   let cursor = 0;
   let partialWord: string | null = null;
   let wholeWord = false;
-  for (const match of text.matchAll(pattern)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-    html += `${esc(text.slice(cursor, start))}<mark>${esc(match[0])}</mark>`;
+  for (let at = folded.indexOf(needle); at >= 0; at = folded.indexOf(needle, at + needle.length)) {
+    const start = starts[at];
+    const end = starts[at + needle.length];
+    if (start < cursor) continue;
+    html += `${esc(text.slice(cursor, start))}<mark>${esc(text.slice(start, end))}</mark>`;
     cursor = end;
-    const before = /[\p{L}\p{N}_]*$/u.exec(text.slice(0, start))?.[0] ?? "";
-    const after = /^[\p{L}\p{N}_]*/u.exec(text.slice(end))?.[0] ?? "";
-    if (before || after) partialWord ??= before + match[0] + after;
+    const before = /[\p{L}\p{N}_\p{M}]*$/u.exec(text.slice(0, start))?.[0] ?? "";
+    const after = /^[\p{L}\p{N}_\p{M}]*/u.exec(text.slice(end))?.[0] ?? "";
+    if (before || after) partialWord ??= before + text.slice(start, end) + after;
     else wholeWord = true;
   }
   return { html: html + esc(text.slice(cursor)), partialWord: wholeWord ? null : partialWord };

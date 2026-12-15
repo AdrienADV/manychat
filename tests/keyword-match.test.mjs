@@ -50,6 +50,20 @@ test("the matcher accepts short requests and rejects conversation", () => {
   for (const [text, keyword, reason] of no) assert.deepEqual(keywordMatch(text, keyword), { match: false, reason }, `${text} / ${keyword}`);
 });
 
+test("case and accents don't matter, in the message or the keyword", () => {
+  const { isBasicallyKeyword, keywordKey } = matcher.module;
+  for (const keyword of ["tele", "TELE", "télé", "TÉLÉ", "Télé"]) {
+    for (const text of ["tele", "TELE", "télé", "TÉLÉ", "la télé", "Te\u0301le\u0301"]) {
+      assert.equal(isBasicallyKeyword(text, keyword), true, `${text} / ${keyword}`);
+    }
+  }
+  assert.equal(isBasicallyKeyword("Ça marche", "ca marche"), true);
+  assert.equal(isBasicallyKeyword("téléphone", "tele"), false, "Still whole words only");
+  assert.equal(keywordKey("  Télé! "), "tele");
+  assert.equal(keywordKey("TÉLÉ"), keywordKey("tele"));
+  assert.equal(keywordKey("Free  Guide"), "free guide");
+});
+
 test("comments trigger only when they are basically just the keyword", async (t) => {
   const h = await fixture(t);
   const triggers = ["GUIDE", "guide please 🙏", "#guide", "Please send the BOOKS links", "Mail!", "@yourhandle guide please", "free guide"];

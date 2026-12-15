@@ -7,7 +7,7 @@ import {
   type ReplyOption
 } from "./dm-features-panel";
 import type { InstagramTokenStatus } from "./instagram-token";
-import { keywordMatch } from "./keyword-match";
+import { keywordKey, keywordMatch } from "./keyword-match";
 import { renderSentRows, sentRowStyles, type SentDmRow } from "./sent-dms";
 import { baseStyles, formStyles, headerStyles, PRODUCT_NAME, renderHeader } from "./theme";
 import type {
@@ -278,7 +278,7 @@ function newRuleDialog(rules: Rule[], username: string | null): string {
   // Keywords of automations that are on, per channel. Paused automations may share a keyword.
   const taken: Record<string, Array<{ label: string; channels: Channel[] }>> = {};
   for (const rule of rules.filter((item) => item.active)) {
-    for (const keyword of rule.keywords) (taken[keyword.trim().toLowerCase()] ??= []).push({ label: rule.label, channels: rule.channels });
+    for (const keyword of rule.keywords) (taken[keywordKey(keyword)] ??= []).push({ label: rule.label, channels: rule.channels });
   }
   const you = username?.replace(/^@/, "") || "yourhandle";
   return `<dialog id="new-rule" class="new-rule" aria-labelledby="new-rule-title" data-taken="${esc(JSON.stringify(taken))}" data-suggested="${esc(JSON.stringify(SUGGESTED_PUBLIC_REPLIES))}">
@@ -327,6 +327,7 @@ function newRuleDialog(rules: Rule[], username: string | null): string {
 const newRuleScript = `
 (() => {
   const keywordMatch = (${keywordMatch.toString()});
+  const keywordKey = (${keywordKey.toString()});
   const dialog = document.getElementById('new-rule');
   const form = dialog.querySelector('form');
   const taken = JSON.parse(dialog.dataset.taken || '{}');
@@ -350,7 +351,7 @@ const newRuleScript = `
     for (const item of items) {
       if (keywordMatch(item, item).reason === 'missing') { keywordProblem = '“' + item + '” can never match. Use letters or numbers.'; break; }
       if (keywordMatch(item, item).reason === 'too_long') { keywordProblem = '“' + item + '” is too long. Keep keywords to eight words or fewer.'; break; }
-      const clash = turnOn.checked && (taken[item.toLowerCase()] || []).find(rule => rule.channels.some(channel => channels.includes(channel)));
+      const clash = turnOn.checked && (taken[keywordKey(item)] || []).find(rule => rule.channels.some(channel => channels.includes(channel)));
       if (clash) {
         const shared = clash.channels.filter(channel => channels.includes(channel)).map(channel => channelNames[channel]).join(' and ');
         keywordProblem = item.toUpperCase() + ' is already used by “' + clash.label + '” for ' + shared + '. Pick a different keyword or place.';
