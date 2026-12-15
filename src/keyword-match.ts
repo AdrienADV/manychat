@@ -7,7 +7,8 @@ export type KeywordMatch = { match: boolean; reason: "match" | "missing" | "too_
  * words like "please" or "send me the link" don't count, and @mentions are
  * ignored, so "@yourhandle I like your thinking on this" doesn't match
  * YOURHANDLE, and "What are your favorite books on personal finance?" doesn't
- * match BOOKS.
+ * match BOOKS. Case and accents don't matter: TELE, tele, télé and TÉLÉ are
+ * the same word.
  *
  * Keep this function self-contained: the New automation form embeds its source
  * so the message tester in the browser runs exactly the same rule.
@@ -19,7 +20,7 @@ export function keywordMatch(text: string, keyword: string): KeywordMatch {
     "link", "links", "info", "dm", "dms", "here", "now", "yes", "yeah", "yep", "ok", "okay",
     "hi", "hey", "hello", "thanks", "thank", "thx", "ty", "copy", "version",
   ]);
-  const words = (value: string) => value.normalize("NFKC").toLowerCase()
+  const words = (value: string) => value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")
     .replace(/@[\p{L}\p{N}._]+/gu, " ")
     .split(/[^\p{L}\p{N}_]+/u)
     .filter(Boolean);
@@ -36,4 +37,15 @@ export function keywordMatch(text: string, keyword: string): KeywordMatch {
 
 export function isBasicallyKeyword(text: string, keyword: string): boolean {
   return keywordMatch(text, keyword).match;
+}
+
+/**
+ * The form two keywords share when matching treats them as the same keyword:
+ * case, accents and punctuation removed. Used to dedupe keywords and to find
+ * keywords already taken by another automation. Self-contained for the same
+ * reason as keywordMatch: the New automation form embeds it.
+ */
+export function keywordKey(keyword: string): string {
+  return keyword.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")
+    .split(/[^\p{L}\p{N}_]+/u).filter(Boolean).join(" ");
 }

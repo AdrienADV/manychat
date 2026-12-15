@@ -385,7 +385,7 @@ If `DRY_RUN=true`, you should see a `dry_run_private_reply` log. When ready, set
 
 ### When a Keyword Matches
 
-A comment, DM or story reply triggers an automation only when it is basically just the keyword: the keyword as whole words, plus at most one other word, in a message of eight words or fewer. Request words such as "please", "send", "me", "the" and "link" don't count toward that limit, and @mentions are ignored. Case, punctuation and emoji don't matter, and underscores count as part of a word.
+A comment, DM or story reply triggers an automation only when it is basically just the keyword: the keyword as whole words, plus at most one other word, in a message of eight words or fewer. Request words such as "please", "send", "me", "the" and "link" don't count toward that limit, and @mentions are ignored. Case, accents, punctuation and emoji don't matter (`TELE` matches "télé" and `télé` matches "TELE"), and underscores count as part of a word.
 
 - These match `GUIDE`: `GUIDE`, `guide please 🙏`, `#guide`, `Please send me the guide link`, `free guide`, `@yourhandle guide please`.
 - These don't: `I loved your guide last week, it was great` (too long), `What are your favorite books on personal finance?` for `BOOKS` (too many other words), `I emailed you` for `MAIL` (inside a longer word), `@yourhandle I like your thinking on this` for `YOURHANDLE` (only a mention).

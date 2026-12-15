@@ -104,6 +104,10 @@ test("a keyword another active automation uses on the same channel is rejected, 
   const renamed = await h.postForm(`/admin/rules/${created.id}`, { ...ruleForm({ label: "Renamed guide" }), action: "save" }, cookie);
   assert.equal(renamed.status, 303, "Saving a rule with its own keyword is not a conflict");
 
+  const accented = await h.postForm("/admin/rules", ruleForm({ label: "Guide accented", keywords: "GUÍDE" }), cookie);
+  assert.equal(accented.status, 400, "Keywords that differ only by accents conflict");
+  assert.match(await accented.text(), /GUIDE is already used by “Renamed guide”/);
+
   assert.equal((await h.postForm("/admin/rules", ruleForm({ label: "Books", keywords: "BOOKS" }), cookie)).status, 303);
   const books = h.query("SELECT id FROM rules WHERE label = 'Books'");
   const moved = await h.postForm(`/admin/rules/${books.id}`, { ...ruleForm({ label: "Books", keywords: "Guide" }), action: "save" }, cookie);

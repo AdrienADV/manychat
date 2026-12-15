@@ -27,7 +27,7 @@ import {
   maintainInstagramAccessToken,
   type InstagramTokenStatus
 } from "./instagram-token";
-import { isBasicallyKeyword } from "./keyword-match";
+import { isBasicallyKeyword, keywordKey } from "./keyword-match";
 import { getSentDms, getSentDmSummary, renderSentDmsPage, renderSentRows, renderSentSummary } from "./sent-dms";
 import {
   CHANNELS,
@@ -1211,11 +1211,11 @@ async function findKeywordConflict(
   if (!rule.active) {
     return null;
   }
-  const wanted = new Set(rule.keywords.map((keyword) => keyword.trim().toLowerCase()));
+  const wanted = new Set(rule.keywords.map(keywordKey));
   for (const other of await getRules(db, true)) {
     if (other.id === ruleId) continue;
     const shared = rule.channels.filter((channel) => other.channels.includes(channel));
-    const taken = shared.length ? other.keywords.find((keyword) => wanted.has(keyword.trim().toLowerCase())) : undefined;
+    const taken = shared.length ? other.keywords.find((keyword) => wanted.has(keywordKey(keyword))) : undefined;
     if (taken) {
       return `${taken.toUpperCase()} is already used by “${other.label}” for ${shared.map((channel) => CHANNEL_NAMES[channel]).join(" and ")}. Pick a different keyword, or pause “${other.label}” first.`;
     }
@@ -1256,8 +1256,8 @@ async function handleRetryEvent(request: Request, env: AppEnv, commentId: string
     return html(renderErrorPage("This automation no longer listens on comments, so the comment cannot be retried."), 400);
   }
 
-  const originalKeyword = event.matched_keyword?.trim().toLowerCase();
-  if (originalKeyword && !rule.keywords.some((keyword) => keyword.trim().toLowerCase() === originalKeyword)) {
+  const originalKeyword = event.matched_keyword ? keywordKey(event.matched_keyword) : "";
+  if (originalKeyword && !rule.keywords.some((keyword) => keywordKey(keyword) === originalKeyword)) {
     return html(renderErrorPage("The keyword this comment matched was removed from the rule, so it cannot be retried with the changed rule."), 400);
   }
 
@@ -1614,7 +1614,7 @@ function parseKeywordsInput(input: string): string[] {
 
   for (const part of input.split(/[\n,]/)) {
     const keyword = part.trim();
-    const key = keyword.toLowerCase();
+    const key = keywordKey(keyword) || keyword.toLowerCase();
     if (!keyword || seen.has(key)) {
       continue;
     }
